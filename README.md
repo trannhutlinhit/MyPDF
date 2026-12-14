@@ -33,16 +33,15 @@ mở trang bằng Chrome/Edge rồi bấm biểu tượng **Cài đặt** trên 
 ## Phát hành phiên bản mới (dành cho người phát triển)
 
 **Thiết lập một lần:** trên GitHub, tạo tệp `.github/workflows/release.yml` với nội dung
-chép từ `desktop/release-workflow.yml` (Add file → Create new file → dán nội dung → Commit).
+chép từ `desktop/release-workflow.yml` (Add file → Create new file → dán nội dung → Commit changes).
 
+**Mỗi lần phát hành:**
 1. Sửa mã nguồn ở thư mục gốc (ứng dụng web), commit và đẩy lên.
-2. Tạo tag phiên bản và đẩy lên:
-   ```bash
-   git tag v1.0.1
-   git push origin v1.0.1
-   ```
-3. GitHub Actions (`.github/workflows/release.yml`) tự đóng gói bản cài đặt Windows
-   và đăng lên GitHub Releases. Máy người dùng sẽ tự cập nhật ở lần mở ứng dụng kế tiếp.
+2. Vào tab **Actions** → **Phát hành bản Windows** → **Run workflow**, nhập số phiên bản
+   mới (lớn hơn bản trước, ví dụ `1.0.1`) rồi bấm **Run workflow**.
+   (Hoặc đẩy tag: `git tag v1.0.1 && git push origin v1.0.1`.)
+3. Sau khoảng 5–10 phút, bản cài `MyPDF-Setup-1.0.1.exe` xuất hiện ở mục **Releases**.
+   Máy người dùng sẽ tự cập nhật ở lần mở ứng dụng kế tiếp.
 
 > **Lưu ý:** tính năng tự cập nhật đọc bản phát hành từ GitHub Releases, vì vậy repo chứa
 > bản phát hành cần để **công khai (public)**. Nếu muốn giữ mã nguồn riêng tư, hãy tạo một repo
