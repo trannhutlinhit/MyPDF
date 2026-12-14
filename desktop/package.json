@@ -11,7 +11,7 @@
     "copy-web": "node scripts/copy-web.js",
     "start": "npm run copy-web && electron .",
     "dist": "npm run copy-web && electron-builder --win --x64",
-    "release": "npm run copy-web && electron-builder --win --x64 --publish always"
+    "release": "npm run copy-web && node scripts/github-release.js prepare && electron-builder --win --x64 --publish always && node scripts/github-release.js publish"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -24,13 +24,31 @@
     "appId": "io.github.trannhutlinhit.mypdf",
     "productName": "MyPDF",
     "copyright": "MyPDF – phần mềm miễn phí",
-    "directories": { "output": "../dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "app/**/*", "package.json"],
+    "directories": {
+      "output": "../dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "package.json"
+    ],
     "asar": true,
     "compression": "maximum",
-    "electronLanguages": ["vi", "en-US"],
+    "electronLanguages": [
+      "vi",
+      "en-US"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.png",
       "artifactName": "MyPDF-Setup-${version}.${ext}"
     },
@@ -44,10 +62,20 @@
       "deleteAppDataOnUninstall": false
     },
     "fileAssociations": [
-      { "ext": "pdf", "name": "PDF", "description": "Tài liệu PDF", "role": "Viewer" }
+      {
+        "ext": "pdf",
+        "name": "PDF",
+        "description": "Tài liệu PDF",
+        "role": "Viewer"
+      }
     ],
     "publish": [
-      { "provider": "github", "owner": "trannhutlinhit", "repo": "MyPDF", "releaseType": "release" }
+      {
+        "provider": "github",
+        "owner": "trannhutlinhit",
+        "repo": "MyPDF",
+        "releaseType": "draft"
+      }
     ]
   }
 }
