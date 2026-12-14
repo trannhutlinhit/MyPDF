@@ -1,0 +1,47 @@
+# Chép tệp này vào .github/workflows/release.yml trên GitHub.
+# Tạo bản cài đặt Windows (.exe) và phát hành lên GitHub Releases.
+# Cách phát hành: tab Actions → "Phát hành bản Windows" → Run workflow → nhập phiên bản (vd: 1.0.1).
+# (Hoặc đẩy tag: git tag v1.0.1 && git push origin v1.0.1)
+# Ứng dụng đã cài sẽ tự phát hiện bản mới khi mở và cập nhật.
+name: Phát hành bản Windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Số phiên bản (vd: 1.0.1) – phải lớn hơn bản trước'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Đặt số phiên bản
+        working-directory: desktop
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then V="${{ github.event.inputs.version }}"; else V="${GITHUB_REF_NAME#v}"; fi
+          V="${V#v}"
+          echo "Phiên bản: $V"
+          npm version "$V" --no-git-tag-version --allow-same-version
+
+      - name: Cài thư viện
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Đóng gói & phát hành
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run release
