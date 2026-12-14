@@ -1,5 +1,7 @@
 # MyPDF – đọc & xử lý PDF miễn phí, gọn nhẹ
 
+Trang chủ: **https://tranlinh.io.vn**
+
 Phần mềm đọc và xử lý PDF tương tự PDFsam, **hoàn toàn miễn phí**, không quảng cáo.
 Mọi xử lý diễn ra **ngay trên máy của bạn** – tệp không bị tải lên Internet.
 

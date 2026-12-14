@@ -5,6 +5,7 @@
   const { el } = M;
   const content = document.getElementById('content');
   const sidebar = document.getElementById('sidebar');
+  const HOMEPAGE = 'https://tranlinh.io.vn';
 
   // ---------- Thanh bên & bảng điều khiển ----------
   const entries = [{ id: 'viewer', group: 'Đọc', icon: '📖', name: 'Đọc PDF' }, ...M.tools.TOOLS];
@@ -22,6 +23,7 @@
     }
   }
   sidebar.appendChild(el('div', { class: 'nav-foot muted small' },
+    el('div', {}, '🌐 Trang chủ: ', el('a', { href: HOMEPAGE, target: '_blank', rel: 'noopener' }, 'tranlinh.io.vn')),
     el('div', {}, 'MyPDF – mã nguồn mở, miễn phí.'),
     el('div', {}, 'Mọi xử lý diễn ra ngay trên máy bạn.')));
 

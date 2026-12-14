@@ -3,7 +3,10 @@
   "productName": "MyPDF",
   "version": "1.0.0",
   "description": "Phần mềm đọc & xử lý PDF gọn nhẹ, miễn phí",
-  "author": "MyPDF",
+  "author": {
+    "name": "tranlinh.io.vn",
+    "url": "https://tranlinh.io.vn"
+  },
   "license": "MIT",
   "main": "main.js",
   "private": true,
@@ -23,7 +26,7 @@
   "build": {
     "appId": "io.github.trannhutlinhit.mypdf",
     "productName": "MyPDF",
-    "copyright": "MyPDF – phần mềm miễn phí",
+    "copyright": "MyPDF – phần mềm miễn phí · tranlinh.io.vn",
     "directories": {
       "output": "../dist",
       "buildResources": "build"
@@ -82,5 +85,6 @@
         "releaseType": "draft"
       }
     ]
-  }
+  },
+  "homepage": "https://tranlinh.io.vn"
 }

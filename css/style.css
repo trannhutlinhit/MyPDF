@@ -62,6 +62,9 @@ code { background: var(--surface-2); border: 1px solid var(--border); border-rad
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
 .tagline { color: var(--muted); font-size: 12px; }
+.home-link { color: var(--text); text-decoration: none; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); }
+.home-link:hover { border-color: var(--accent); color: var(--accent); }
+.nav-foot a { color: var(--accent); }
 
 /* ---------- Bố cục ---------- */
 .layout { display: flex; height: calc(100% - var(--topbar-h)); }
@@ -359,6 +362,7 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Menlo, Cons
   body.nav-open .sidebar { transform: none; }
   .thumbs { display: none; }
   .search-box input { width: 130px; }
+  .home-link { display: none; }
   .tool-panel { padding: 16px 12px 40px; }
   .f-range { width: 96px; }
 }
