@@ -4,6 +4,10 @@ const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
 
+const APP_ID = 'io.github.trannhutlinhit.mypdf';
+// Windows: gắn đúng icon & nhóm cửa sổ trên taskbar với shortcut đã cài
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
+
 let win = null;
 let pendingFile = null;
 let updateReady = null;
@@ -41,7 +45,7 @@ function createWindow() {
     minWidth: 760,
     minHeight: 500,
     title: 'MyPDF',
-    icon: path.join(__dirname, 'app', 'icons', 'icon.png'),
+    icon: path.join(__dirname, 'app', 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     backgroundColor: '#f4f5f7',
     autoHideMenuBar: true,
     webPreferences: {

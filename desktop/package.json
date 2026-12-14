@@ -49,7 +49,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "artifactName": "MyPDF-Setup-${version}.${ext}"
     },
     "nsis": {
@@ -59,14 +59,19 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "MyPDF",
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "uninstallDisplayName": "MyPDF"
     },
     "fileAssociations": [
       {
         "ext": "pdf",
         "name": "PDF",
         "description": "Tài liệu PDF",
-        "role": "Viewer"
+        "role": "Viewer",
+        "icon": "build/icon.ico"
       }
     ],
     "publish": [

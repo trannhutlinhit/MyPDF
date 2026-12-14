@@ -1,5 +1,5 @@
 /* MyPDF – service worker: lưu đệm để dùng ngoại tuyến. */
-const CACHE = 'mypdf-v2';
+const CACHE = 'mypdf-v3';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
