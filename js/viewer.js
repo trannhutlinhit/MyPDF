@@ -412,6 +412,10 @@
   $('vZoomOut').addEventListener('click', () => zoomStep(-1));
   $('vRotate').addEventListener('click', rotateView);
   $('vPrint').addEventListener('click', printDoc);
+  $('vAnnot').addEventListener('click', () => {
+    M.app.show('annotate');
+    if (S.bytes) M.annotate.openBytes(S.bytes, S.name);
+  });
   $('vDownload').addEventListener('click', () => S.bytes && M.downloadBytes(S.bytes, S.name));
   $('vFull').addEventListener('click', toggleFullscreen);
   ui.pages.addEventListener('scroll', onScroll, { passive: true });

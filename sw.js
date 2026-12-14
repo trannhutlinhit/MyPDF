@@ -1,5 +1,5 @@
 /* MyPDF – service worker: lưu đệm để dùng ngoại tuyến. */
-const CACHE = 'mypdf-v1';
+const CACHE = 'mypdf-v2';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
@@ -7,6 +7,7 @@ const ASSETS = [
   './js/core.js',
   './js/viewer.js',
   './js/tools.js',
+  './js/annotate.js',
   './js/app.js',
   './icons/icon.svg',
   './vendor/pdfjs/pdf.min.js',

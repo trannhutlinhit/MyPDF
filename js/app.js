@@ -25,7 +25,7 @@
     el('div', {}, 'MyPDF – mã nguồn mở, miễn phí.'),
     el('div', {}, 'Mọi xử lý diễn ra ngay trên máy bạn.')));
 
-  for (const t of M.tools.TOOLS) content.appendChild(M.tools.buildPanel(t));
+  for (const t of M.tools.TOOLS) content.appendChild(t.build ? t.build() : M.tools.buildPanel(t));
 
   function show(id) {
     if (!document.getElementById('panel-' + id)) id = 'viewer';

@@ -188,6 +188,31 @@ function serve() {
   d = await pagesOf(fs.readFileSync(T + '/org.pdf'));
   check('organize', d.getPageCount() === 4, d.getPages().map((x) => x.getRotation().angle).join(','));
 
+  // ---- Annotate (chú thích & vẽ)
+  await page.click('.nav-item[data-id="annotate"]');
+  const ap = page.locator('#panel-annotate');
+  await ap.locator('input[type=file]').first().setInputFiles(T + '/A.pdf');
+  await ap.locator('.page.done').first().waitFor();
+  const layer = ap.locator('.page[data-page="1"] .annot-layer');
+  const lb = await layer.boundingBox();
+  const at = (fx, fy) => [lb.x + fx * lb.width, lb.y + fy * lb.height];
+  for (const [tool, a, b] of [['pen', [.1, .3], [.4, .4]], ['rect', [.5, .5], [.8, .7]], ['mark', [.1, .1], [.7, .14]], ['arrow', [.2, .5], [.45, .55]]]) {
+    await ap.locator(`.tool-btn[data-tool="${tool}"]`).click();
+    await page.mouse.move(...at(...a)); await page.mouse.down();
+    await page.mouse.move(...at(...b), { steps: 6 }); await page.mouse.up();
+  }
+  await ap.locator('.tool-btn[data-tool="text"]').click();
+  await page.mouse.click(...at(.2, .6));
+  await page.keyboard.type('Xin chào');
+  await page.keyboard.press('Control+Enter');
+  await ap.locator('input[type=file]').nth(1).setInputFiles(T + '/viewer.png');
+  await page.waitForFunction(() => /\(6\)/.test(document.querySelector('#panel-annotate .annot-toolbar .btn.primary').textContent), null, { timeout: 5000 }).catch(() => {});
+  check('annotate objects', /\(6\)/.test(await ap.locator('.annot-toolbar .btn.primary').textContent()), await ap.locator('.annot-toolbar .btn.primary').textContent());
+  const [adl] = await Promise.all([page.waitForEvent('download'), ap.locator('.annot-toolbar .btn.primary').click()]);
+  await adl.saveAs(T + '/annot.pdf');
+  d = await pagesOf(fs.readFileSync(T + '/annot.pdf'));
+  check('annotate save', d.getPageCount() === 5 && fs.statSync(T + '/annot.pdf').size > fs.statSync(T + '/A.pdf').size * 5);
+
   // open result in viewer
   await page.click('.nav-item[data-id="merge"]');
   await page.locator('#panel-merge .result .btn.ghost').first().click();
