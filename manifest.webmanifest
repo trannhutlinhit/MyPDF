@@ -1,0 +1,21 @@
+{
+  "name": "MyPDF – Đọc & xử lý PDF",
+  "short_name": "MyPDF",
+  "description": "Phần mềm đọc PDF gọn nhẹ, miễn phí: xem, gộp, tách, xoay, trích xuất, sắp xếp trang.",
+  "lang": "vi",
+  "start_url": "./index.html#viewer",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#d93a3a",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "file_handlers": [
+    {
+      "action": "./index.html#viewer",
+      "accept": { "application/pdf": [".pdf"] }
+    }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" }
+}

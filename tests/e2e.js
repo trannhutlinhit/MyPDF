@@ -1,0 +1,212 @@
+/* Kiểm thử tự động toàn bộ ứng dụng bằng trình duyệt thật.
+ * Yêu cầu: Node.js 18+ và Playwright (npm i -D playwright && npx playwright install chromium).
+ * Chạy: node tests/e2e.js            (qua máy chủ HTTP tạm)
+ *       node tests/e2e.js --file     (mở trực tiếp index.html qua file://)
+ */
+const { chromium } = require('playwright');
+const path = require('path');
+const http = require('http');
+const os = require('os');
+const ROOT = path.resolve(__dirname, '..');
+const { PDFDocument, StandardFonts, rgb, degrees } = require(path.join(ROOT, 'vendor/pdf-lib/pdf-lib.min.js'));
+const fs = require('fs');
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'mypdf-test-'));
+const results = [];
+const check = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'} ${name} ${extra}`); };
+
+async function pagesOf(buf) { const d = await PDFDocument.load(buf); return d; }
+
+async function makeSamples() {
+  process.chdir(T);
+  for (const [name, n, land] of [['A', 5, false], ['B', 3, true]]) {
+    const d = await PDFDocument.create();
+    const f = await d.embedFont(StandardFonts.Helvetica);
+    for (let i = 1; i <= n; i++) {
+      const p = d.addPage(land ? [842, 595] : [595, 842]);
+      p.drawText(`Document ${name} page ${i} hello world`, { x: 60, y: p.getHeight() - 100, size: 28, font: f, color: rgb(0, 0, .6) });
+      if (name === 'A' && i === 2) p.setRotation(degrees(90));
+    }
+    d.setTitle('Tai lieu ' + name);
+    fs.writeFileSync(`${name}.pdf`, await d.save());
+  }
+  
+}
+
+function serve() {
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+  const srv = http.createServer((req, res) => {
+    const p = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': types[path.extname(p)] || 'application/octet-stream' });
+    fs.createReadStream(p).pipe(res);
+  });
+  return new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv)));
+}
+
+(async () => {
+  await makeSamples();
+  let srv = null, BASE;
+  if (process.argv.includes('--file')) BASE = 'file://' + path.join(ROOT, 'index.html');
+  else { srv = await serve(); BASE = `http://127.0.0.1:${srv.address().port}/index.html`; }
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1400, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  await page.goto(BASE + '#viewer');
+  await page.waitForSelector('.nav-item');
+
+  // ---- Viewer
+  await page.setInputFiles('#vFile', T + '/A.pdf');
+  await page.waitForSelector('.page.done', { timeout: 15000 });
+  await page.waitForTimeout(800);
+  check('viewer pages', await page.locator('.page').count() === 5);
+  check('viewer text layer', (await page.locator('.page[data-page="1"] .textLayer span').count()) > 0);
+  await page.fill('#vSearch', 'page 4');
+  await page.press('#vSearch', 'Enter');
+  await page.waitForTimeout(800);
+  check('search', /1 kết quả/.test(await page.textContent('#vSearchInfo')), await page.textContent('#vSearchInfo'));
+  check('search goto', (await page.inputValue('#vPage')) === '4', await page.inputValue('#vPage'));
+  await page.selectOption('#vZoom', '2');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: T + '/viewer.png' });
+  await page.click('#vRotate');
+  await page.waitForTimeout(500);
+
+  async function runTool(id, setup, expectZip) {
+    await page.click(`.nav-item[data-id="${id}"]`);
+    const panel = page.locator(`#panel-${id}`);
+    await setup(panel);
+    await page.waitForTimeout(400);
+    if (expectZip) {
+      await panel.locator('.run-card .btn.big').click();
+      await panel.locator('.results-head .btn').waitFor({ timeout: 20000 });
+      const names = await panel.locator('.result .f-name').allTextContents();
+      const [dl] = await Promise.all([page.waitForEvent('download'), panel.locator('.results-head .btn').click()]);
+      const p = T + '/out_' + dl.suggestedFilename(); await dl.saveAs(p);
+      return { names, path: p };
+    }
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), panel.locator('.run-card .btn.big').click()]);
+    const p = T + '/out_' + dl.suggestedFilename(); await dl.saveAs(p);
+    return { path: p, name: dl.suggestedFilename() };
+  }
+  const fileInput = (panel, n = 0) => panel.locator('input[type=file]').nth(n);
+
+  // ---- Merge
+  let r = await runTool('merge', async (p) => {
+    await fileInput(p).setInputFiles([T + '/A.pdf', T + '/B.pdf']);
+    await page.waitForTimeout(500);
+    await p.locator('.f-range').nth(0).fill('1-3');
+    await p.locator('input[type=checkbox]').nth(1).check();
+  });
+  let d = await pagesOf(fs.readFileSync(r.path));
+  check('merge', d.getPageCount() === 7, `pages=${d.getPageCount()} (3 + blank + 3)`);
+  fs.copyFileSync(r.path, T + '/merged.pdf');
+
+  // ---- Split each (zip)
+  r = await runTool('split', async (p) => { await fileInput(p).setInputFiles(T + '/A.pdf'); }, true);
+  check('split each', r.names.length === 5, r.names.join(','));
+  // split by bookmarks on merged file
+  await page.click('.nav-item[data-id="split"]');
+  r = await runTool('split', async (p) => {
+    await fileInput(p).setInputFiles(T + '/merged.pdf');
+    await p.locator('input[value="bookmarks"]').check();
+  }, true);
+  check('split bookmarks', r.names.length === 2, r.names.join(','));
+  r = await runTool('split', async (p) => {
+    await p.locator('input[value="ranges"]').check();
+    await p.locator('textarea').fill('1-2\n3-z\n5-1');
+  }, true);
+  check('split ranges', r.names.length === 3, r.names.join(','));
+
+  // ---- Rotate
+  r = await runTool('rotate', async (p) => { await fileInput(p).setInputFiles(T + '/A.pdf'); await p.locator('select').selectOption('odd'); });
+  d = await pagesOf(fs.readFileSync(r.path));
+  check('rotate', d.getPages().map((x) => x.getRotation().angle).join(',') === '90,90,90,0,90', d.getPages().map((x) => x.getRotation().angle).join(','));
+
+  // ---- Extract
+  r = await runTool('extract', async (p) => { await fileInput(p).setInputFiles(T + '/A.pdf'); await p.locator('input[type=text]').first().fill('5, 1-2'); });
+  d = await pagesOf(fs.readFileSync(r.path));
+  check('extract', d.getPageCount() === 3);
+
+  // ---- Delete
+  r = await runTool('delete', async (p) => { await fileInput(p).setInputFiles(T + '/A.pdf'); await p.locator('input[type=text]').first().fill('2, z'); });
+  d = await pagesOf(fs.readFileSync(r.path));
+  check('delete', d.getPageCount() === 3);
+
+  // ---- Mix
+  r = await runTool('mix', async (p) => {
+    await fileInput(p, 0).setInputFiles(T + '/A.pdf');
+    await fileInput(p, 1).setInputFiles(T + '/B.pdf');
+    await p.locator('input[type=checkbox]').first().check();
+  });
+  d = await pagesOf(fs.readFileSync(r.path));
+  check('mix', d.getPageCount() === 8, 'sizes=' + d.getPages().map((x) => Math.round(x.getWidth())).join(','));
+
+  // ---- Page numbers
+  r = await runTool('numbers', async (p) => { await fileInput(p).setInputFiles(T + '/A.pdf'); await p.locator('select').nth(1).selectOption('Trang {n} / {total}'); });
+  fs.copyFileSync(r.path, T + '/numbered.pdf');
+  check('numbers', (await pagesOf(fs.readFileSync(r.path))).getPageCount() === 5);
+
+  // ---- PDF -> images
+  r = await runTool('pdf2img', async (p) => { await fileInput(p).setInputFiles(T + '/A.pdf'); await p.locator('input[type=text]').first().fill('1-2'); }, true);
+  check('pdf2img', r.names.length === 2 && /\.png$/.test(r.names[0]), r.names.join(','));
+
+  // ---- Images -> PDF (dùng ảnh chụp màn hình)
+  r = await runTool('img2pdf', async (p) => { await fileInput(p).setInputFiles([T + '/viewer.png', T + '/viewer.png']); });
+  d = await pagesOf(fs.readFileSync(r.path));
+  check('img2pdf', d.getPageCount() === 2, `w=${Math.round(d.getPage(0).getWidth())}`);
+
+  // ---- Meta
+  r = await runTool('meta', async (p) => {
+    await fileInput(p).setInputFiles(T + '/A.pdf');
+    await page.waitForTimeout(800);
+    check('meta prefill', (await p.locator('input[type=text]').first().inputValue()) === 'Tai lieu A');
+    await p.locator('input[type=text]').first().fill('Tiêu đề tiếng Việt');
+  });
+  d = await pagesOf(fs.readFileSync(r.path));
+  check('meta', d.getTitle() === 'Tiêu đề tiếng Việt', d.getTitle());
+
+  // ---- Organize
+  await page.click('.nav-item[data-id="organize"]');
+  const op = page.locator('#panel-organize');
+  await fileInput(op).setInputFiles(T + '/A.pdf');
+  await op.locator('.org-page').first().waitFor();
+  await page.waitForTimeout(1500);
+  check('organize grid', (await op.locator('.org-page').count()) === 5);
+  await op.locator('.org-page').nth(0).click();
+  await op.locator('.org-page').nth(2).click({ modifiers: ['Control'] });
+  await op.getByText('↻ Xoay phải').click();
+  await op.locator('.org-page').nth(4).click();
+  await op.getByText('🗑 Xoá').click();
+  await op.locator('.org-page').nth(3).dragTo(op.locator('.org-page').nth(0), { targetPosition: { x: 10, y: 60 } });
+  await op.getByText('⇅ Đảo ngược').click();
+  await page.screenshot({ path: T + '/organize.png' });
+  const [dl] = await Promise.all([page.waitForEvent('download'), op.locator('.run-card .btn.big').click()]);
+  await dl.saveAs(T + '/org.pdf');
+  d = await pagesOf(fs.readFileSync(T + '/org.pdf'));
+  check('organize', d.getPageCount() === 4, d.getPages().map((x) => x.getRotation().angle).join(','));
+
+  // open result in viewer
+  await page.click('.nav-item[data-id="merge"]');
+  await page.locator('#panel-merge .result .btn.ghost').first().click();
+  await page.waitForTimeout(1000);
+  check('open result in viewer', (await page.locator('#panel-viewer .page').count()) === 7);
+
+  await page.click('.nav-item[data-id="merge"]');
+  await page.screenshot({ path: T + '/merge.png' });
+  await page.click('#themeToggle');
+  await page.click('.nav-item[data-id="viewer"]');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: T + '/viewer-dark.png' });
+
+  console.log(results.join('\n'));
+  console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
+  await browser.close();
+  if (srv) srv.close();
+  fs.rmSync(T, { recursive: true, force: true });
+  const failed = results.filter((x) => x.startsWith('FAIL')).length + errors.length;
+  console.log(failed ? `\n${failed} lỗi` : '\nTất cả đều đạt ✔');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log(results.join('\n')); console.error(e); process.exit(1); });

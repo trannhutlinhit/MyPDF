@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyPDF – Đọc &amp; xử lý PDF miễn phí</title>
+  <meta name="description" content="Phần mềm đọc PDF gọn nhẹ, miễn phí: xem, gộp, tách, xoay, trích xuất, sắp xếp trang… Chạy hoàn toàn trên máy của bạn.">
+  <meta name="theme-color" content="#d93a3a">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn only-mobile" id="navToggle" title="Menu" aria-label="Menu">☰</button>
+    <a class="brand" href="#viewer">
+      <img src="icons/icon.svg" alt="" width="28" height="28">
+      <span>MyPDF</span>
+    </a>
+    <span class="tagline">Miễn phí · Không quảng cáo · Tệp không rời khỏi máy bạn</span>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="themeToggle" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện">🌙</button>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Công cụ"></nav>
+    <main class="content" id="content">
+      <!-- Trình đọc PDF -->
+      <section class="panel viewer-panel" id="panel-viewer" data-panel="viewer">
+        <div class="viewer-toolbar">
+          <button class="btn primary" id="vOpen" title="Mở tệp PDF (Ctrl+O)">📂 Mở</button>
+          <button class="icon-btn" id="vThumbs" title="Ẩn/hiện ảnh thu nhỏ">▤</button>
+          <span class="sep"></span>
+          <button class="icon-btn" id="vPrev" title="Trang trước">‹</button>
+          <input id="vPage" class="page-input" type="number" min="1" value="1" aria-label="Trang">
+          <span class="muted" id="vTotal">/ 0</span>
+          <button class="icon-btn" id="vNext" title="Trang sau">›</button>
+          <span class="sep"></span>
+          <button class="icon-btn" id="vZoomOut" title="Thu nhỏ (−)">−</button>
+          <select id="vZoom" aria-label="Thu phóng">
+            <option value="auto">Tự động</option>
+            <option value="page-width">Vừa chiều rộng</option>
+            <option value="page-fit">Vừa trang</option>
+            <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+            <option value="2">200%</option>
+            <option value="3">300%</option>
+            <option value="custom" hidden></option>
+          </select>
+          <button class="icon-btn" id="vZoomIn" title="Phóng to (+)">+</button>
+          <button class="icon-btn" id="vRotate" title="Xoay khi xem (R)">⟳</button>
+          <span class="sep"></span>
+          <div class="search-box">
+            <input id="vSearch" type="search" placeholder="Tìm trong tài liệu…" aria-label="Tìm kiếm">
+            <span class="muted small" id="vSearchInfo"></span>
+          </div>
+          <div class="spacer"></div>
+          <button class="icon-btn" id="vPrint" title="In">🖨</button>
+          <button class="icon-btn" id="vDownload" title="Tải xuống">⤓</button>
+          <button class="icon-btn" id="vFull" title="Toàn màn hình (F)">⛶</button>
+        </div>
+        <div class="viewer-body">
+          <aside class="thumbs" id="vThumbList" aria-label="Ảnh thu nhỏ"></aside>
+          <div class="pages" id="vPages" tabindex="0">
+            <div class="empty-state" id="vEmpty">
+              <div class="drop-hint">
+                <div class="big-icon">📄</div>
+                <h2>Kéo &amp; thả tệp PDF vào đây</h2>
+                <p>hoặc <button class="link-btn" id="vOpen2">chọn tệp từ máy tính</button></p>
+                <p class="muted small">Tệp được xử lý ngay trên máy của bạn, không tải lên Internet.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="viewer-status muted small" id="vStatus"></div>
+        <input type="file" id="vFile" accept="application/pdf,.pdf" hidden>
+      </section>
+      <!-- Các công cụ khác được tạo bằng js/tools.js -->
+    </main>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="vendor/pdfjs/pdf.min.js"></script>
+  <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
+  <script src="vendor/jszip/jszip.min.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/viewer.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
