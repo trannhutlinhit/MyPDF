@@ -12,7 +12,7 @@
 
   const S = {
     pdf: null, bytes: null, name: '', token: 0,
-    scale: 1, zoomMode: 'auto', rotation: 0,
+    scale: 1, zoomMode: 'page-fit', rotation: 0,
     views: [], // {num, wrap, canvasHost, textHost, w1, h1, rendered, task}
     thumbViews: [],
     current: 1,
@@ -111,7 +111,8 @@
     thumbObserver = new IntersectionObserver(onThumbsVisible, { root: ui.thumbs, rootMargin: '100% 0px' });
     S.thumbViews.forEach((t) => thumbObserver.observe(t.el));
 
-    applyZoom(S.zoomMode === 'custom' ? S.scale : S.zoomMode, false);
+    // Mỗi lần mở tệp: mặc định hiển thị vừa trang
+    applyZoom('page-fit', false);
     ui.pages.scrollTop = 0;
     updateCurrent(1);
   }
@@ -473,7 +474,7 @@
       case 'End': e.preventDefault(); goTo(S.pdf.numPages); break;
       case '+': case '=': e.preventDefault(); zoomStep(1); break;
       case '-': e.preventDefault(); zoomStep(-1); break;
-      case '0': e.preventDefault(); applyZoom('auto'); break;
+      case '0': e.preventDefault(); applyZoom('page-fit'); break;
       case 'r': case 'R': rotateView(); break;
       case 'f': case 'F': toggleFullscreen(); break;
       default: break;
