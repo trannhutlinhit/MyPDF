@@ -10,6 +10,7 @@ const ASSETS = [
   './js/annotate.js',
   './js/app.js',
   './icons/icon.svg',
+  './icons/icon.png',
   './vendor/pdfjs/pdf.min.js',
   './vendor/pdfjs/pdf.worker.min.js',
   './vendor/pdf-lib/pdf-lib.min.js',

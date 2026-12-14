@@ -1,0 +1,133 @@
+/* MyPDF – ứng dụng máy tính (Electron) với tự động cập nhật qua GitHub Releases. */
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { autoUpdater } = require('electron-updater');
+
+let win = null;
+let pendingFile = null;
+let updateReady = null;
+
+// Chỉ cho phép một cửa sổ: mở thêm tệp PDF sẽ đưa vào cửa sổ đang chạy.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', (_e, argv) => {
+    const f = pdfFromArgs(argv);
+    if (f) sendFile(f);
+    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  });
+}
+
+function pdfFromArgs(argv) {
+  return argv.slice(1).find((a) => /\.pdf$/i.test(a) && fs.existsSync(a)) || null;
+}
+
+let loaded = false;
+function sendFile(file) {
+  if (!win || !loaded) { pendingFile = file; return; }
+  try {
+    const data = fs.readFileSync(file);
+    win.webContents.send('open-file', { name: path.basename(file), data });
+  } catch (e) {
+    dialog.showErrorBox('MyPDF', `Không mở được tệp:\n${file}\n\n${e.message}`);
+  }
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 760,
+    minHeight: 500,
+    title: 'MyPDF',
+    icon: path.join(__dirname, 'app', 'icons', 'icon.png'),
+    backgroundColor: '#f4f5f7',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      plugins: true, // trình xem PDF của Chromium dùng cho chức năng In
+      spellcheck: false,
+    },
+  });
+  Menu.setApplicationMenu(null);
+  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+
+  // Liên kết ngoài mở bằng trình duyệt mặc định
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
+    return { action: 'allow' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); }
+  });
+  // Phím tắt công cụ dành cho nhà phát triển
+  win.webContents.on('before-input-event', (_e, input) => {
+    if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools();
+  });
+  win.webContents.on('did-finish-load', () => {
+    loaded = true;
+    if (pendingFile) { const f = pendingFile; pendingFile = null; sendFile(f); }
+  });
+  win.on('closed', () => { win = null; loaded = false; });
+}
+
+// ---------------- Tự động cập nhật ----------------
+function sendUpdate(status) {
+  if (win) win.webContents.send('update-status', status);
+}
+
+function setupUpdater() {
+  if (!app.isPackaged) return; // chỉ cập nhật khi đã cài đặt
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('checking-for-update', () => sendUpdate({ state: 'checking' }));
+  autoUpdater.on('update-available', (info) => sendUpdate({ state: 'available', version: info.version }));
+  autoUpdater.on('update-not-available', () => sendUpdate({ state: 'latest' }));
+  autoUpdater.on('download-progress', (p) => sendUpdate({ state: 'downloading', percent: Math.round(p.percent) }));
+  autoUpdater.on('error', (err) => sendUpdate({ state: 'error', message: String(err && err.message || err) }));
+  autoUpdater.on('update-downloaded', async (info) => {
+    updateReady = info;
+    sendUpdate({ state: 'ready', version: info.version });
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info',
+      buttons: ['Khởi động lại & cập nhật', 'Để sau'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'Có phiên bản mới',
+      message: `MyPDF ${info.version} đã sẵn sàng.`,
+      detail: 'Khởi động lại ngay để dùng phiên bản mới? Nếu chọn "Để sau", bản cập nhật sẽ được cài khi bạn đóng ứng dụng.',
+    });
+    if (response === 0) setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  });
+  // Kiểm tra ngay khi mở ứng dụng, sau đó mỗi 6 giờ
+  autoUpdater.checkForUpdates().catch(() => {});
+  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 6 * 60 * 60 * 1000);
+}
+
+ipcMain.on('app-version', (e) => { e.returnValue = app.getVersion(); });
+ipcMain.handle('check-updates', async () => {
+  if (!app.isPackaged) return { state: 'dev' };
+  try {
+    const r = await autoUpdater.checkForUpdates();
+    return { state: 'checked', version: r && r.updateInfo && r.updateInfo.version };
+  } catch (e) {
+    return { state: 'error', message: e.message };
+  }
+});
+ipcMain.handle('install-update', () => { if (updateReady) autoUpdater.quitAndInstall(false, true); });
+
+app.whenReady().then(() => {
+  pendingFile = pdfFromArgs(process.argv);
+  createWindow();
+  setupUpdater();
+  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+});
+
+// macOS: mở tệp bằng "Open with"
+app.on('open-file', (e, file) => { e.preventDefault(); sendFile(file); });
+
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

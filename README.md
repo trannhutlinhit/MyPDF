@@ -1,0 +1,78 @@
+# MyPDF – đọc & xử lý PDF miễn phí, gọn nhẹ
+
+Phần mềm đọc và xử lý PDF tương tự PDFsam, **hoàn toàn miễn phí**, không quảng cáo.
+Mọi xử lý diễn ra **ngay trên máy của bạn** – tệp không bị tải lên Internet.
+
+## Tính năng
+
+| Nhóm | Công cụ |
+|---|---|
+| **Đọc** | Xem PDF, ảnh thu nhỏ, thu phóng, xoay khi xem, tìm kiếm chữ, bôi đen/sao chép, in, toàn màn hình, mở tệp có mật khẩu |
+| **Sắp xếp & ghép** | Gộp nhiều PDF (chọn khoảng trang từng tệp, tự tạo bookmark) · Tách PDF (mỗi trang, mỗi N trang, sau trang chỉ định, theo khoảng, lẻ/chẵn, theo bookmark) · Sắp xếp trang trực quan (kéo thả, xoay, xoá, nhân bản, chèn trang trắng) · Trộn xen kẽ 2 tệp (scan 2 mặt) |
+| **Chỉnh sửa trang** | **Chú thích & vẽ** (bút vẽ, bút dạ quang, tô sáng, hình chữ nhật, elip, đường thẳng, mũi tên, chèn chữ tiếng Việt có dấu, chèn ảnh/chữ ký, hoàn tác/làm lại) · Xoay trang · Trích xuất trang · Xoá trang · Đánh số trang |
+| **Chuyển đổi** | Ảnh → PDF · PDF → Ảnh (PNG/JPG, 72–300 DPI) |
+| **Khác** | Xem/sửa thông tin tài liệu (tiêu đề, tác giả…) |
+
+Cú pháp khoảng trang: `1-3, 5, 8-` · `z` = trang cuối · `chẵn` / `lẻ` · `5-1` = đảo ngược.
+
+## Cách dùng
+
+### 1. Bản cài đặt Windows (.exe) – tự động cập nhật
+Tải `MyPDF-Setup-x.y.z.exe` ở mục **Releases** của repo và cài đặt.
+Mỗi lần mở, ứng dụng tự kiểm tra phiên bản mới, tải về ở chế độ nền và hỏi
+bạn khởi động lại để cập nhật (nếu chọn "Để sau", bản mới được cài khi đóng ứng dụng).
+Sau khi cài, có thể chọn MyPDF làm ứng dụng mặc định để mở tệp `.pdf`.
+
+### 2. Không cần cài đặt
+Mở trực tiếp tệp `index.html` bằng Chrome, Edge hoặc Firefox (chạy offline).
+
+### 3. Cài như ứng dụng từ trình duyệt (PWA)
+Chạy qua máy chủ web (ví dụ GitHub Pages, hoặc `python3 -m http.server`),
+mở trang bằng Chrome/Edge rồi bấm biểu tượng **Cài đặt** trên thanh địa chỉ.
+
+## Phát hành phiên bản mới (dành cho người phát triển)
+
+**Thiết lập một lần:** trên GitHub, tạo tệp `.github/workflows/release.yml` với nội dung
+chép từ `desktop/release-workflow.yml` (Add file → Create new file → dán nội dung → Commit).
+
+1. Sửa mã nguồn ở thư mục gốc (ứng dụng web), commit và đẩy lên.
+2. Tạo tag phiên bản và đẩy lên:
+   ```bash
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+3. GitHub Actions (`.github/workflows/release.yml`) tự đóng gói bản cài đặt Windows
+   và đăng lên GitHub Releases. Máy người dùng sẽ tự cập nhật ở lần mở ứng dụng kế tiếp.
+
+> **Lưu ý:** tính năng tự cập nhật đọc bản phát hành từ GitHub Releases, vì vậy repo chứa
+> bản phát hành cần để **công khai (public)**. Nếu muốn giữ mã nguồn riêng tư, hãy tạo một repo
+> công khai chỉ để chứa bản phát hành và sửa `owner`/`repo` trong mục `build.publish`
+> của `desktop/package.json` (khi đó cần token có quyền ghi vào repo đó trong secret `GH_TOKEN`).
+
+Build thủ công trên Windows:
+```bash
+cd desktop
+npm install
+npm run dist        # tạo bản cài trong thư mục dist/
+npm start           # chạy thử ứng dụng máy tính
+```
+
+## Cấu trúc
+
+```
+index.html, css/, js/       Ứng dụng web (giao diện tiếng Việt)
+  js/core.js                Tiện ích chung, phân tích khoảng trang
+  js/viewer.js              Trình đọc PDF (pdf.js)
+  js/tools.js               Các công cụ xử lý (pdf-lib)
+  js/annotate.js            Chú thích, vẽ, chèn ảnh
+  js/app.js                 Điều hướng, giao diện sáng/tối, PWA, tích hợp bản máy tính
+vendor/                     pdf.js 3.11, pdf-lib 1.17, JSZip 3.10 (đi kèm để chạy offline)
+desktop/                    Vỏ Electron + tự động cập nhật (electron-updater)
+  desktop/release-workflow.yml  Quy trình GitHub Actions đóng gói .exe & phát hành
+tests/e2e.js                Kiểm thử tự động bằng trình duyệt thật (Playwright)
+```
+
+Chạy kiểm thử: `npm i -D playwright && npx playwright install chromium && node tests/e2e.js`
+
+## Giấy phép
+MIT. Thư viện trong `vendor/` giữ giấy phép riêng (pdf.js – Apache-2.0, pdf-lib – MIT, JSZip – MIT).

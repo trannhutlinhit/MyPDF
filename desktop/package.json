@@ -1,0 +1,53 @@
+{
+  "name": "mypdf",
+  "productName": "MyPDF",
+  "version": "1.0.0",
+  "description": "Phần mềm đọc & xử lý PDF gọn nhẹ, miễn phí",
+  "author": "MyPDF",
+  "license": "MIT",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "copy-web": "node scripts/copy-web.js",
+    "start": "npm run copy-web && electron .",
+    "dist": "npm run copy-web && electron-builder --win --x64",
+    "release": "npm run copy-web && electron-builder --win --x64 --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.trannhutlinhit.mypdf",
+    "productName": "MyPDF",
+    "copyright": "MyPDF – phần mềm miễn phí",
+    "directories": { "output": "../dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "app/**/*", "package.json"],
+    "asar": true,
+    "compression": "maximum",
+    "electronLanguages": ["vi", "en-US"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.png",
+      "artifactName": "MyPDF-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MyPDF",
+      "deleteAppDataOnUninstall": false
+    },
+    "fileAssociations": [
+      { "ext": "pdf", "name": "PDF", "description": "Tài liệu PDF", "role": "Viewer" }
+    ],
+    "publish": [
+      { "provider": "github", "owner": "trannhutlinhit", "repo": "MyPDF", "releaseType": "release" }
+    ]
+  }
+}

@@ -84,6 +84,33 @@
     });
   }
 
+  // ---------- Bản cài đặt trên máy tính (Electron) ----------
+  if (window.desktop) {
+    const D = window.desktop;
+    document.body.classList.add('is-desktop');
+    D.onOpenFile((f) => {
+      show('viewer');
+      M.viewer.openBytes(new Uint8Array(f.data), f.name);
+    });
+    const verLine = el('div', {}, `Phiên bản ${D.version} · `,
+      el('button', { class: 'link-btn', type: 'button', onclick: async () => {
+        M.toast('Đang kiểm tra cập nhật…');
+        const r = await D.checkForUpdates();
+        if (r.state === 'error') M.toast('Không kiểm tra được cập nhật: ' + r.message, 'error');
+      } }, 'Kiểm tra cập nhật'));
+    sidebar.querySelector('.nav-foot').appendChild(verLine);
+    let lastState = '';
+    D.onUpdate((s) => {
+      if (s.state === 'available') M.toast(`Có phiên bản mới ${s.version} – đang tải về…`, 'info', 6000);
+      else if (s.state === 'latest' && lastState === 'checking-manual') M.toast('Bạn đang dùng phiên bản mới nhất');
+      else if (s.state === 'ready') {
+        verLine.replaceChildren(`Phiên bản ${D.version} · `,
+          el('button', { class: 'link-btn', type: 'button', onclick: () => D.installUpdate() }, `Cài bản ${s.version}`));
+      }
+      lastState = s.state;
+    });
+  }
+
   M.app = { show };
   show(location.hash.slice(1) || 'viewer');
 })();
