@@ -72,6 +72,21 @@ function createWindow() {
   win.webContents.on('before-input-event', (_e, input) => {
     if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools();
   });
+  // Trang báo còn chú thích chưa lưu (beforeunload): Electron không tự hỏi người dùng,
+  // nên phải hiện hộp thoại ở đây – nếu không, bấm X sẽ không đóng được cửa sổ.
+  win.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'warning',
+      buttons: ['Thoát không lưu', 'Ở lại'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+      title: 'MyPDF',
+      message: 'Bạn có chú thích chưa lưu.',
+      detail: 'Nếu thoát bây giờ, các chú thích chưa lưu sẽ bị mất. Chọn "Ở lại" rồi bấm "Lưu PDF" để giữ lại.',
+    });
+    if (choice === 0) event.preventDefault(); // bỏ qua beforeunload → cho phép đóng
+  });
   win.webContents.on('did-finish-load', () => {
     loaded = true;
     if (pendingFile) { const f = pendingFile; pendingFile = null; sendFile(f); }
