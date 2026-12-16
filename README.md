@@ -20,6 +20,7 @@ Mọi xử lý diễn ra **ngay trên máy của bạn** – tệp không bị t
 - **Bộ chuyển đổi trên máy (miễn phí, không cần Internet):** dựng lại đoạn văn, căn lề, thụt dòng, cỡ chữ, đậm/nghiêng/gạch chân, màu chữ, bảng có kẻ khung (gộp ô, màu nền ô), bảng không kẻ khung (tiêu đề hai cột của văn bản hành chính), hình ảnh/logo/con dấu. Excel nhận đúng số kiểu Việt Nam (`1.234.567,89`), phần trăm, ngày `dd/mm/yyyy`.
 - **Không lỗi font tiếng Việt:** tự nhận biết và chuyển font cũ TCVN3 (ABC, `.VnTime`, `.VnTimeH`) và VNI sang Unicode.
 - **Bản scan:** nhận dạng chữ tiếng Việt (OCR, Tesseract) ngay trên máy; bảng trong bản scan được nhận dạng riêng từng ô. OCR chạy trong bản cài đặt và khi mở qua máy chủ web (trình duyệt không cho chạy OCR khi mở trực tiếp tệp `index.html`).
+- **AI Gemini (tuỳ chọn, miễn phí):** dùng khoá API miễn phí của Google AI Studio (aistudio.google.com/apikey). Gói miễn phí giới hạn số trang mỗi phút và mỗi ngày; hết lượt của một mô hình thì ứng dụng tự chuyển sang mô hình Gemini khác, rồi tới bộ chuyển đổi trên máy. Các trang được gửi tới Google, và dữ liệu gửi qua gói miễn phí có thể được Google dùng để cải thiện sản phẩm, nên không dùng cho tài liệu mật.
 - **AI Claude (tuỳ chọn, chính xác nhất):** dùng khoá API Claude của chính bạn (tạo tại console.anthropic.com). Các trang được gửi tới Anthropic để xử lý; phí tính theo lượng dùng, ứng dụng hiển thị chi phí ước tính sau mỗi lần chuyển. Khi AI lỗi hoặc từ chối một trang, trang đó tự động dùng bộ chuyển đổi trên máy.
 
 Cú pháp khoảng trang: `1-3, 5, 8-` · `z` = trang cuối · `chẵn` / `lẻ` · `5-1` = đảo ngược.
@@ -73,7 +74,7 @@ index.html, css/, js/       Ứng dụng web (giao diện tiếng Việt)
   js/viewer.js              Trình đọc PDF (pdf.js)
   js/tools.js               Các công cụ xử lý (pdf-lib)
   js/annotate.js            Chú thích, vẽ, chèn ảnh
-  js/convert.js             PDF → Word/Excel: phân tích bố cục, bảng, font Việt cũ, OCR, AI Claude
+  js/convert.js             PDF → Word/Excel: phân tích bố cục, bảng, font Việt cũ, OCR, AI Gemini/Claude
   js/office.js              Ghi tệp .docx / .xlsx
   js/app.js                 Điều hướng, giao diện sáng/tối, PWA, tích hợp bản máy tính
 vendor/                     pdf.js 3.11, pdf-lib 1.17, JSZip 3.10, Tesseract.js 7 + dữ liệu tiếng Việt (đi kèm để chạy offline)

@@ -1592,6 +1592,13 @@
     { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 – rẻ nhất', inP: 0.1, outP: 0.5, fallback: false },
   ];
   const KEY_STORE = 'mypdf-claude-key';
+  // Gemini (Google): có gói miễn phí giới hạn lượt dùng. Dùng tên "latest" để luôn trỏ tới bản hiện hành.
+  const GEMINI_MODELS = [
+    { id: 'gemini-flash-latest', label: 'Gemini Flash – khuyên dùng' },
+    { id: 'gemini-flash-lite-latest', label: 'Gemini Flash-Lite – nhanh hơn, thường được nhiều lượt miễn phí hơn' },
+    { id: 'gemini-pro-latest', label: 'Gemini Pro – chính xác hơn (có thể cần bật thanh toán)' },
+  ];
+  const GKEY_STORE = 'mypdf-gemini-key';
 
   const AI_SCHEMA = {
     type: 'object', additionalProperties: false, required: ['blocks'],
@@ -1654,7 +1661,9 @@
   ].join('\n');
 
   class AiError extends Error {
-    constructor(msg, { retry = false, after = 0, fatal = false } = {}) { super(msg); this.retry = retry; this.after = after; this.fatal = fatal; }
+    constructor(msg, { retry = false, after = 0, fatal = false, quota = false, noModel = false } = {}) {
+      super(msg); this.retry = retry; this.after = after; this.fatal = fatal; this.quota = quota; this.noModel = noModel;
+    }
   }
 
   async function callClaude({ key, model, pdfB64, pngB64, pageNo, onProgress, signal }) {
@@ -1751,11 +1760,93 @@
     return { json, usage };
   }
 
-  async function callClaudeRetry(args, progress) {
+  async function callGemini({ key, model, pdfB64, pngB64, pageNo, onProgress, signal }) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    const body = {
+      systemInstruction: { parts: [{ text: AI_SYSTEM }] },
+      contents: [{
+        role: 'user',
+        parts: [
+          { inlineData: { mimeType: pdfB64 ? 'application/pdf' : 'image/png', data: pdfB64 || pngB64 } },
+          { text: `Rebuild page ${pageNo} of the document as JSON following the schema.` },
+        ],
+      }],
+      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: AI_SCHEMA, maxOutputTokens: 32768 },
+    };
+    let res;
+    try {
+      res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal });
+    } catch (e) {
+      if (signal && signal.aborted) throw e;
+      throw new AiError('Không kết nối được tới máy chủ Gemini (generativelanguage.googleapis.com). Kiểm tra kết nối Internet.', { retry: true, after: 3 });
+    }
+    if (!res.ok) {
+      let err = {};
+      try { err = (await res.json()).error || {}; } catch (_) { /* ignore */ }
+      const msg = err.message || res.statusText || '';
+      const details = JSON.stringify(err.details || []);
+      if (/API_KEY_INVALID|API key not valid|API key expired/i.test(msg + details)) {
+        throw new AiError('Khóa API Gemini không đúng hoặc đã hết hạn. Tạo khóa mới tại aistudio.google.com/apikey.', { fatal: true });
+      }
+      if (res.status === 404) throw new AiError(`Mô hình ${model} hiện không dùng được với khóa này`, { noModel: true });
+      if (res.status === 403) throw new AiError('Khóa API Gemini không có quyền gọi mô hình này: ' + msg, { fatal: true });
+      if (res.status === 429) {
+        const m = /"retryDelay":"(\d+(?:\.\d+)?)s"/.exec(details);
+        if (/per ?day|PerDay|daily/i.test(msg + details)) {
+          throw new AiError(`Đã hết lượt miễn phí hôm nay của ${model}.`, { quota: true });
+        }
+        throw new AiError('Gemini giới hạn số lượt mỗi phút ở gói miễn phí, đang chờ để thử lại…', { retry: true, after: m ? Math.ceil(+m[1]) + 1 : 30 });
+      }
+      if (res.status >= 500) throw new AiError('Máy chủ Gemini đang bận, đang thử lại…', { retry: true, after: 8 });
+      throw new AiError(`Lỗi Gemini (${res.status}): ${msg}`, { fatal: res.status === 400 && !/schema|too large|exceeds/i.test(msg) });
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', text = '', finish = null, blocked = null;
+    const usage = { input: 0, output: 0, cost: 0 };
+    const handle = (ev) => {
+      if (ev.error) throw new AiError('Lỗi Gemini: ' + (ev.error.message || 'không rõ'), { retry: true, after: 8 });
+      if (ev.promptFeedback && ev.promptFeedback.blockReason) blocked = ev.promptFeedback.blockReason;
+      const c = ev.candidates && ev.candidates[0];
+      if (c) {
+        for (const part of (c.content && c.content.parts) || []) {
+          if (part.thought || typeof part.text !== 'string') continue;
+          text += part.text;
+        }
+        if (c.finishReason) finish = c.finishReason;
+        if (onProgress) onProgress(text.length);
+      }
+      const u = ev.usageMetadata;
+      if (u) { usage.input = u.promptTokenCount || usage.input; usage.output = (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); }
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      let k;
+      while ((k = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, k);
+        buf = buf.slice(k + 2);
+        const data = chunk.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
+        if (!data) continue;
+        let ev;
+        try { ev = JSON.parse(data); } catch (_) { continue; }
+        handle(ev);
+      }
+    }
+    if (blocked) throw new AiError('Gemini từ chối xử lý trang này (' + blocked + ')');
+    if (finish === 'MAX_TOKENS') throw new AiError('Trang quá dài so với giới hạn trả lời của Gemini');
+    if (finish && finish !== 'STOP') throw new AiError('Gemini dừng giữa chừng (' + finish + ')');
+    let json;
+    try { json = JSON.parse(text); } catch (_) { throw new AiError('Gemini trả về dữ liệu không hợp lệ', { retry: true, after: 2 }); }
+    return { json, usage };
+  }
+
+  async function callAiRetry(fn, args, progress) {
     let attempt = 0;
     for (;;) {
       try {
-        return await callClaude(args);
+        return await fn(args);
       } catch (e) {
         attempt++;
         if (!(e instanceof AiError) || !e.retry || attempt >= 4) throw e;
@@ -1860,7 +1951,7 @@
   async function convertPdf(entry, opt, target, progress) {
     const pdf = await M.openPdfJsInteractive(entry.bytes, entry.name);
     const st = {
-      fixFont: opt.fixFont !== false, ocr: !!opt.ocr && opt.engine !== 'ai', images: opt.images !== false,
+      fixFont: opt.fixFont !== false, ocr: !!opt.ocr && (opt.engine || 'local') === 'local', images: opt.images !== false,
       fontKinds: new Map(), pitch: new Map(), legacy: new Set(), ocrPages: 0, scanNoOcr: 0, fontUse: new Map(),
     };
     const report = [];
@@ -1868,10 +1959,14 @@
       const idx = M.parseRanges(opt.pages, pdf.numPages, { unique: true });
       if (!idx.length) throw new Error('Không có trang nào được chọn');
       const pages = [];
-      const ai = opt.engine === 'ai';
+      const gem = opt.engine === 'gemini';
+      const ai = opt.engine === 'ai' || gem;
       let aiLib = null;
+      const gModels = gem ? [opt.gModel, ...GEMINI_MODELS.map((m) => m.id).filter((id) => id !== opt.gModel && id !== 'gemini-pro-latest')] : [];
+      let aiOff = false;
       if (ai) {
-        if (!/^sk-ant-/.test(String(opt.apiKey || '').trim())) throw new Error('Hãy nhập khóa API Claude (bắt đầu bằng "sk-ant-")');
+        if (gem && String(opt.gApiKey || '').trim().length < 20) throw new Error('Hãy nhập khóa API Gemini (tạo miễn phí tại aistudio.google.com/apikey)');
+        if (!gem && !/^sk-ant-/.test(String(opt.apiKey || '').trim())) throw new Error('Hãy nhập khóa API Claude (bắt đầu bằng "sk-ant-")');
         try { aiLib = await M.PDFLib.PDFDocument.load(entry.bytes.slice(), { ignoreEncryption: false }); } catch (_) { aiLib = null; }
       }
       let cost = 0, aiFail = 0;
@@ -1882,7 +1977,7 @@
         progress(`Đang phân tích trang ${pn} (${k + 1}/${idx.length})…`, base);
         const local = await analyzePage(pdf, pn, st, (f) => progress(`Đang nhận dạng chữ (OCR) trang ${pn}… ${Math.round(f * 100)}%`, base + step * f * 0.9));
         local.pageNo = pn;
-        if (!ai) { pages.push(local); continue; }
+        if (!ai || aiOff) { pages.push(local); continue; }
         // ---- AI ----
         let pdfB64 = null, pngB64 = null;
         if (aiLib) {
@@ -1899,19 +1994,38 @@
         }
         try {
           const t0 = Date.now();
-          const { json, usage } = await callClaudeRetry({
-            key: String(opt.apiKey).trim(), model: opt.model, pdfB64, pngB64, pageNo: pn,
+          const args = {
+            key: String(gem ? opt.gApiKey : opt.apiKey).trim(), model: gem ? gModels[0] : opt.model, pdfB64, pngB64, pageNo: pn,
             onProgress: (n) => progress(`AI đang dựng lại trang ${pn} (${k + 1}/${idx.length})… ${Math.round((Date.now() - t0) / 1000)} giây, ${n.toLocaleString('vi-VN')} ký tự`, base + step * 0.5),
-          }, (m) => progress(m, base));
+          };
+          let r;
+          for (;;) {
+            try {
+              r = await callAiRetry(gem ? callGemini : callClaude, args, (m) => progress(m, base));
+              break;
+            } catch (e) {
+              // mô hình Gemini không có / hết lượt trong ngày → thử mô hình kế tiếp
+              if (gem && e instanceof AiError && (e.noModel || e.quota) && gModels.length > 1) {
+                report.push(`${e.message} Chuyển sang ${gModels[1]}.`);
+                gModels.shift();
+                args.model = gModels[0];
+                continue;
+              }
+              if (e instanceof AiError && (e.noModel || e.quota)) aiOff = true;
+              throw e;
+            }
+          }
+          const { json, usage } = r;
           cost += usage.cost;
           const page = await pdf.getPage(pn);
           const pg = await aiToPage(json, local, page, st);
           pg.pageNo = pn;
+          pg.ai = true;
           pages.push(pg);
         } catch (e) {
           if (e instanceof AiError && e.fatal) throw e;
           aiFail++;
-          report.push(`Trang ${pn}: ${e.message} – đã dùng bộ chuyển đổi trên máy.`);
+          report.push(aiOff ? `${e.message} Từ trang ${pn} trở đi dùng bộ chuyển đổi trên máy${e.quota ? '; lượt miễn phí sẽ được cấp lại vào ngày mai' : ''}.` : `Trang ${pn}: ${e.message} – đã dùng bộ chuyển đổi trên máy.`);
           pages.push(local);
         }
       }
@@ -1922,7 +2036,9 @@
       if (st.legacy.size) report.unshift(`Đã chuyển font tiếng Việt cũ (${[...st.legacy].map((k) => (k === 'vni' ? 'VNI' : 'TCVN3/ABC')).join(', ')}) sang Unicode.`);
       if (st.ocrPages) report.unshift(`Đã nhận dạng chữ (OCR) ${st.ocrPages} trang scan.`);
       if (st.scanNoOcr) report.push(`${st.scanNoOcr} trang dạng ảnh được giữ nguyên ảnh (bật OCR để lấy chữ).`);
-      if (ai) report.unshift(`AI đã xử lý ${idx.length - aiFail}/${idx.length} trang – chi phí ước tính ~${cost < 0.01 ? '<0,01' : cost.toFixed(2).replace('.', ',')} USD.`);
+      const aiDone = pages.filter((p) => p.ai).length;
+      if (gem) report.unshift(`Gemini đã xử lý ${aiDone}/${idx.length} trang.`);
+      else if (ai) report.unshift(`AI đã xử lý ${aiDone}/${idx.length} trang – chi phí ước tính ~${cost < 0.01 ? '<0,01' : cost.toFixed(2).replace('.', ',')} USD.`);
       let out;
       if (target === 'docx') {
         const bytes = await M.office.buildDocx({ title: name, pages, defaultFont: docFont ? docFont[0] : 'Times New Roman', defaultSize: 12 });
@@ -1943,8 +2059,9 @@
   // 12. Giao diện công cụ
   // =====================================================================
   const RANGE_HINT = 'Ví dụ: <code>1-3, 5, 8-</code> · để trống = tất cả trang';
-  let savedKey = '';
+  let savedKey = '', savedGKey = '';
   try { savedKey = localStorage.getItem(KEY_STORE) || ''; } catch (_) { savedKey = ''; }
+  try { savedGKey = localStorage.getItem(GKEY_STORE) || ''; } catch (_) { savedGKey = ''; }
 
   function commonFields(extra) {
     return [
@@ -1952,10 +2069,11 @@
       {
         key: 'engine', type: 'radio', label: 'Bộ chuyển đổi', default: 'local', options: [
           { value: 'local', label: 'Trên máy – miễn phí, riêng tư', hint: 'Không cần Internet, tệp không rời khỏi máy. Giữ bố cục, bảng, hình, kiểu chữ.' },
-          { value: 'ai', label: 'AI Claude – chính xác nhất', hint: 'Dùng khóa API Claude của bạn; các trang được gửi tới Anthropic để xử lý. Hợp với bản scan mờ, bảng phức tạp.' },
+          { value: 'gemini', label: 'AI Gemini (Google) – có gói miễn phí', hint: 'Dùng khóa API miễn phí của Google AI Studio, giới hạn số trang mỗi phút và mỗi ngày. Các trang được gửi tới Google; dữ liệu gửi qua gói miễn phí có thể được Google dùng để cải thiện sản phẩm – không nên dùng cho tài liệu mật.' },
+          { value: 'ai', label: 'AI Claude – chính xác nhất (trả phí)', hint: 'Dùng khóa API Claude của bạn, tính phí theo lượng dùng; các trang được gửi tới Anthropic để xử lý. Hợp với bản scan mờ, bảng phức tạp.' },
         ],
       },
-      { key: 'ocr', type: 'checkbox', label: 'Tự nhận dạng chữ nếu là bản scan (OCR tiếng Việt)', default: true, showIf: (v) => v.engine !== 'ai' },
+      { key: 'ocr', type: 'checkbox', label: 'Tự nhận dạng chữ nếu là bản scan (OCR tiếng Việt)', default: true, showIf: (v) => v.engine === 'local' },
       { key: 'fixFont', type: 'checkbox', label: 'Tự sửa lỗi font tiếng Việt cũ (TCVN3/ABC, VNI → Unicode)', default: true },
       ...extra,
       {
@@ -1968,10 +2086,27 @@
         hint: 'Chi phí ước tính mỗi trang: Opus ~0,05–0,15 USD · Sonnet ~0,03–0,08 USD · Haiku &lt;0,01 USD (tuỳ độ dày chữ).',
       },
       { key: 'remember', type: 'checkbox', label: 'Ghi nhớ khóa API trên máy này', default: !!savedKey, showIf: (v) => v.engine === 'ai' },
+      {
+        key: 'gApiKey', type: 'password', label: 'Khóa API Gemini', default: savedGKey, placeholder: 'AIza…', showIf: (v) => v.engine === 'gemini',
+        hint: 'Tạo khóa miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (đăng nhập tài khoản Google → Create API key). Khóa chỉ lưu trên máy bạn. Không bật thanh toán cho dự án thì Google không tính phí.',
+      },
+      {
+        key: 'gModel', type: 'select', label: 'Mô hình Gemini', default: GEMINI_MODELS[0].id, showIf: (v) => v.engine === 'gemini',
+        options: GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label })),
+        hint: 'Hết lượt miễn phí của mô hình đã chọn thì ứng dụng tự chuyển sang mô hình Gemini khác, sau đó tới bộ chuyển đổi trên máy.',
+      },
+      { key: 'gRemember', type: 'checkbox', label: 'Ghi nhớ khóa API trên máy này', default: !!savedGKey, showIf: (v) => v.engine === 'gemini' },
     ];
   }
 
   function saveKey(opt) {
+    if (opt.engine === 'gemini') {
+      try {
+        if (opt.gRemember && opt.gApiKey) localStorage.setItem(GKEY_STORE, String(opt.gApiKey).trim());
+        else if (!opt.gRemember) localStorage.removeItem(GKEY_STORE);
+      } catch (_) { /* ignore */ }
+      return;
+    }
     if (opt.engine !== 'ai') return;
     try {
       if (opt.remember && opt.apiKey) localStorage.setItem(KEY_STORE, String(opt.apiKey).trim());
@@ -1990,7 +2125,7 @@
   const TOOLS = [
     {
       id: 'pdf2word', group: 'Chuyển đổi', icon: '📝', name: 'PDF → Word',
-      desc: 'Chuyển PDF sang Word (.docx) giữ bố cục, bảng, hình ảnh, kiểu chữ. Tự sửa lỗi font tiếng Việt cũ, nhận dạng chữ bản scan, hoặc dùng AI Claude để chính xác nhất.',
+      desc: 'Chuyển PDF sang Word (.docx) giữ bố cục, bảng, hình ảnh, kiểu chữ. Tự sửa lỗi font tiếng Việt cũ, nhận dạng chữ bản scan, hoặc dùng AI (Gemini miễn phí, Claude chính xác nhất).',
       runLabel: 'Chuyển sang Word',
       inputs: [{ key: 'file', kind: 'pdf' }],
       fields: commonFields([{ key: 'images', type: 'checkbox', label: 'Giữ hình ảnh, logo, con dấu', default: true }]),
@@ -2016,7 +2151,7 @@
 
   M.convert = {
     convertPdf, analyzePage, pagesToSheets, decodeTCVN3, decodeVNI, legacyByName, legacyByText, wordFont,
-    aiToPage, callClaude, AI_SCHEMA, ocrSupported,
+    aiToPage, callClaude, callGemini, AI_SCHEMA, ocrSupported,
     _internal: { buildLines, linesToParagraphs, lineAlign, firstWordWidth, detectRuledTables, parseGraphics, makeSampler, renderPage, ocrPage, getOcrWorker },
   };
 })();

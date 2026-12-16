@@ -237,7 +237,9 @@ function serve() {
   // chế độ AI không có khóa → báo lỗi, không tải xuống
   await page.click('.nav-item[data-id="pdf2word"]');
   await page.locator('#panel-pdf2word input[value="ai"]').check();
-  check('ai key field', await page.locator('#panel-pdf2word input[type=password]').isVisible());
+  check('ai key field', await page.locator('#panel-pdf2word input[placeholder^="sk-ant"]').isVisible());
+  await page.locator('#panel-pdf2word input[value="gemini"]').check();
+  check('gemini key field', await page.locator('#panel-pdf2word input[placeholder^="AIza"]').isVisible() && !(await page.locator('#panel-pdf2word input[placeholder^="sk-ant"]').isVisible()));
   await page.locator('#panel-pdf2word input[value="local"]').check();
 
   // open result in viewer
