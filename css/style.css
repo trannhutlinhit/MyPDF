@@ -86,6 +86,21 @@ code { background: var(--surface-2); border: 1px solid var(--border); border-rad
 .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .nav-icon { width: 22px; text-align: center; }
 .nav-foot { margin-top: auto; padding: 16px 10px 0; line-height: 1.6; }
+
+/* ---------- Khung quảng cáo riêng ---------- */
+.ad-box { margin: auto 2px 0; padding-top: 16px; }
+.ad-box:not([hidden]) + .nav-foot { margin-top: 0; }
+.ad-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); padding: 0 4px 4px; text-transform: uppercase; letter-spacing: .04em; }
+.ad-close { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; border-radius: 4px; }
+.ad-close:hover { color: var(--text); background: var(--accent-soft); }
+.ad-card { display: block; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+a.ad-card:hover { border-color: var(--accent); box-shadow: var(--shadow, 0 2px 8px rgba(0,0,0,.08)); }
+.ad-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--accent-soft); }
+.ad-title { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; padding: 8px 10px 0; line-height: 1.35; }
+.ad-icon { width: 20px; height: 20px; flex: none; border-radius: 5px; object-fit: contain; }
+.ad-text { font-size: 12px; color: var(--muted); padding: 4px 10px 0; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ad-btn { display: inline-block; margin: 8px 10px 10px; padding: 4px 10px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+.ad-card > :last-child:not(.ad-btn):not(.ad-img) { padding-bottom: 10px; }
 .content { flex: 1; min-width: 0; overflow: auto; position: relative; }
 
 .panel { display: none; }

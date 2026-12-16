@@ -62,6 +62,13 @@ function serve() {
   else { srv = await serve(); BASE = `http://127.0.0.1:${srv.address().port}/index.html`; }
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1400, height: 900 } });
+  // Khung quảng cáo: không gọi mạng thật, trả bản dự phòng ads/ads.json trong kho mã (ảnh ngoài thì chặn).
+  let adFeeds = 0;
+  await ctx.route(/^https:\/\/(tranlinh\.io\.vn|raw\.githubusercontent\.com)\//, (route) => {
+    if (!/ads\.json/.test(route.request().url())) return route.fulfill({ status: 204, body: '' });
+    adFeeds++;
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(ROOT, 'ads', 'ads.json')) });
+  });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -241,6 +248,10 @@ function serve() {
   await page.locator('#panel-pdf2word input[value="gemini"]').check();
   check('gemini key field', await page.locator('#panel-pdf2word input[placeholder^="AIza"]').isVisible() && !(await page.locator('#panel-pdf2word input[placeholder^="sk-ant"]').isVisible()));
   await page.locator('#panel-pdf2word input[value="local"]').check();
+
+  // khung quảng cáo: đọc ads.json, link mở trang phần mềm bằng tab mới
+  const ad = await page.locator('.ad-box .ad-card').first().evaluate((a) => ({ href: a.href, target: a.target })).catch(() => null);
+  check('ad box', adFeeds > 0 && !!ad && /^https:\/\/tranlinh\.io\.vn\//.test(ad.href) && ad.target === '_blank', JSON.stringify(ad));
 
   // open result in viewer
   await page.click('.nav-item[data-id="merge"]');

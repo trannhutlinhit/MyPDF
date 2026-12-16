@@ -26,6 +26,7 @@
     el('div', {}, '🌐 Trang chủ: ', el('a', { href: HOMEPAGE, target: '_blank', rel: 'noopener' }, 'tranlinh.io.vn')),
     el('div', {}, 'MyPDF – mã nguồn mở, miễn phí.'),
     el('div', {}, 'Mọi xử lý diễn ra ngay trên máy bạn.')));
+  if (M.ads) M.ads.start(sidebar, sidebar.querySelector('.nav-foot'));
 
   for (const t of M.tools.TOOLS) content.appendChild(t.build ? t.build() : M.tools.buildPanel(t));
 

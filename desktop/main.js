@@ -1,5 +1,5 @@
 /* MyPDF – ứng dụng máy tính (Electron) với tự động cập nhật qua GitHub Releases. */
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
@@ -143,6 +143,29 @@ function setupUpdater() {
 }
 
 ipcMain.on('app-version', (e) => { e.returnValue = app.getVersion(); });
+
+// Khung quảng cáo: tải ads.json qua tiến trình chính (không bị chặn CORS khi chạy từ file://).
+// Chỉ tải từ các địa chỉ cố định dưới đây – giao diện không tự chọn địa chỉ được.
+const ADS_SOURCES = [
+  'https://tranlinh.io.vn/mypdf/ads.json',
+  'https://raw.githubusercontent.com/trannhutlinhit/MyPDF/HEAD/ads/ads.json',
+];
+ipcMain.handle('ads-fetch', async () => {
+  for (const url of ADS_SOURCES) {
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 10000);
+      const res = await net.fetch(url + '?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store', signal: ctl.signal });
+      clearTimeout(t);
+      if (!res.ok) continue;
+      const text = await res.text();
+      if (text.length > 100000) continue;
+      JSON.parse(text);
+      return { url, text };
+    } catch (_) { /* thử nguồn kế tiếp */ }
+  }
+  return null;
+});
 ipcMain.handle('check-updates', async () => {
   if (!app.isPackaged) return { state: 'dev' };
   try {

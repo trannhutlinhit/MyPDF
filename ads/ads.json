@@ -1,0 +1,47 @@
+{
+  "enabled": true,
+  "label": "Quảng cáo",
+  "rotateSeconds": 20,
+  "ads": [
+    {
+      "title": "MultiChat",
+      "text": "Nhiều nick Zalo cá nhân trong một cửa sổ: bấm nick nào chat bằng nick đó",
+      "button": "Tải miễn phí",
+      "url": "https://tranlinh.io.vn/multichat/",
+      "image": "",
+      "icon": "https://tranlinh.io.vn/img/multichat/icon.png"
+    },
+    {
+      "title": "SyncAgent",
+      "text": "Sao lưu dữ liệu trực tiếp từ nhiều máy chủ về máy tính, không cần NAS, không cần mở cổng modem",
+      "button": "Tải miễn phí",
+      "url": "https://tranlinh.io.vn/phan-mem/syncagent",
+      "image": "https://tranlinh.io.vn/img/products/minh-hoa/syncagent.svg",
+      "icon": "https://tranlinh.io.vn/img/products/syncagent.png"
+    },
+    {
+      "title": "TL SQL Server Backup",
+      "text": "Tự động sao lưu SQL Server hằng ngày theo lịch, nén có mật khẩu và gửi bản sao lên máy chủ FTP",
+      "button": "Tải miễn phí",
+      "url": "https://tranlinh.io.vn/phan-mem/tlsqlserverbackup",
+      "image": "https://tranlinh.io.vn/img/products/minh-hoa/tlsqlserverbackup.svg",
+      "icon": "https://tranlinh.io.vn/img/products/tlsqlserverbackup.png"
+    },
+    {
+      "title": "Album Ảnh",
+      "text": "Chia sẻ album ảnh riêng tư cho khách hàng của thợ ảnh, studio, sự kiện",
+      "button": "Dùng miễn phí",
+      "url": "https://tranlinh.io.vn/phan-mem/album-anh",
+      "image": "https://tranlinh.io.vn/img/products/minh-hoa/album-anh.svg",
+      "icon": "https://tranlinh.io.vn/img/products/album-anh.svg"
+    },
+    {
+      "title": "Lịch Âm Dương",
+      "text": "Lịch âm dương trên máy tính: ngày giỗ, rằm, mùng một, giờ hoàng đạo, lễ Tết, widget màn hình nền và đồng bộ Google Calendar",
+      "button": "Tải miễn phí",
+      "url": "https://tranlinh.io.vn/lichamduong/",
+      "image": "",
+      "icon": "https://tranlinh.io.vn/img/lichamduong/icon.png"
+    }
+  ]
+}

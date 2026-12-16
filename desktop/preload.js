@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('desktop', {
   onUpdate: (cb) => ipcRenderer.on('update-status', (_e, s) => cb(s)),
   checkForUpdates: () => ipcRenderer.invoke('check-updates'),
   installUpdate: () => ipcRenderer.invoke('install-update'),
+  fetchAds: () => ipcRenderer.invoke('ads-fetch'),
 });
