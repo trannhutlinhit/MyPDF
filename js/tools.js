@@ -965,7 +965,7 @@
     function showResults(outs, t) {
       if (!outs || !outs.length) return;
       const items = outs.map((o) => el('li', { class: 'result' },
-        el('span', { class: 'r-icon' }, /pdf/.test(o.type) ? '📄' : '🖼️'),
+        el('span', { class: 'r-icon' }, /pdf/.test(o.type) ? '📄' : /\.docx$/i.test(o.name) ? '📝' : /\.xlsx$/i.test(o.name) ? '📊' : '🖼️'),
         el('div', { class: 'r-info' }, el('div', { class: 'f-name', title: o.name }, o.name), el('div', { class: 'muted small' }, M.formatBytes(o.bytes.length))),
         /pdf/.test(o.type) ? el('button', { class: 'btn small ghost', type: 'button', title: 'Mở trong trình đọc', onclick: () => {
           M.app.show('viewer');

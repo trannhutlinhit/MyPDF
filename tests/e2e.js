@@ -29,8 +29,20 @@ async function makeSamples() {
     d.setTitle('Tai lieu ' + name);
     fs.writeFileSync(`${name}.pdf`, await d.save());
   }
-  
+  // bảng kẻ khung có số liệu (kiểm tra PDF → Excel)
+  const d = await PDFDocument.create();
+  const f = await d.embedFont(StandardFonts.Helvetica);
+  const p = d.addPage([595, 842]);
+  p.drawText('Sales report', { x: 60, y: 780, size: 18, font: f });
+  const rows = [['Region', 'Revenue', 'Growth'], ['North', '1,234,567', '12.5%'], ['South', '2,469,134', '13.5%']];
+  const xs = [60, 200, 340, 480], y0 = 740, rh = 24;
+  for (let r = 0; r <= rows.length; r++) p.drawLine({ start: { x: xs[0], y: y0 - r * rh }, end: { x: xs[3], y: y0 - r * rh }, thickness: 1 });
+  for (const x of xs) p.drawLine({ start: { x, y: y0 }, end: { x, y: y0 - rows.length * rh }, thickness: 1 });
+  rows.forEach((row, r) => row.forEach((t, c) => p.drawText(t, { x: xs[c] + 6, y: y0 - r * rh - 17, size: 11, font: f })));
+  fs.writeFileSync('T.pdf', await d.save());
 }
+const JSZip = require(path.join(ROOT, 'vendor/jszip/jszip.min.js'));
+async function zipText(file, entry) { const z = await JSZip.loadAsync(fs.readFileSync(file)); const e = z.file(entry); return e ? e.async('string') : ''; }
 
 function serve() {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -212,6 +224,21 @@ function serve() {
   await adl.saveAs(T + '/annot.pdf');
   d = await pagesOf(fs.readFileSync(T + '/annot.pdf'));
   check('annotate save', d.getPageCount() === 5 && fs.statSync(T + '/annot.pdf').size > fs.statSync(T + '/A.pdf').size * 5);
+
+  // ---- PDF -> Word
+  r = await runTool('pdf2word', async (p) => { await fileInput(p).setInputFiles(T + '/A.pdf'); await p.locator('input[type=text]').first().fill('1-2'); });
+  let xml = await zipText(r.path, 'word/document.xml');
+  check('pdf2word', /\.docx$/.test(r.name) && xml.includes('Document A page 1 hello world') && xml.includes('Document A page 2') && !xml.includes('page 3'), r.name);
+  check('pdf2word color', /<w:color w:val="0[0-9A-F]0[0-9A-F]9/.test(xml));
+  // ---- PDF -> Excel
+  r = await runTool('pdf2excel', async (p) => { await fileInput(p).setInputFiles(T + '/T.pdf'); });
+  xml = await zipText(r.path, 'xl/worksheets/sheet1.xml');
+  check('pdf2excel', /\.xlsx$/.test(r.name) && xml.includes('<v>1234567</v>') && xml.includes('<v>0.125</v>') && xml.includes('Region'), r.name);
+  // chế độ AI không có khóa → báo lỗi, không tải xuống
+  await page.click('.nav-item[data-id="pdf2word"]');
+  await page.locator('#panel-pdf2word input[value="ai"]').check();
+  check('ai key field', await page.locator('#panel-pdf2word input[type=password]').isVisible());
+  await page.locator('#panel-pdf2word input[value="local"]').check();
 
   // open result in viewer
   await page.click('.nav-item[data-id="merge"]');

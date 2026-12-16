@@ -21,4 +21,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Thư viện đi kèm trong thư mục vendor/ giữ giấy phép riêng:
-pdf.js (Apache-2.0), pdf-lib (MIT), JSZip (MIT).
+pdf.js (Apache-2.0), pdf-lib (MIT), JSZip (MIT),
+Tesseract.js, tesseract.js-core và dữ liệu tessdata tiếng Việt (Apache-2.0).

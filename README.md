@@ -12,8 +12,15 @@ Mọi xử lý diễn ra **ngay trên máy của bạn** – tệp không bị t
 | **Đọc** | Xem PDF, ảnh thu nhỏ, thu phóng, xoay khi xem, tìm kiếm chữ, bôi đen/sao chép, in, toàn màn hình, mở tệp có mật khẩu |
 | **Sắp xếp & ghép** | Gộp nhiều PDF (chọn khoảng trang từng tệp, tự tạo bookmark) · Tách PDF (mỗi trang, mỗi N trang, sau trang chỉ định, theo khoảng, lẻ/chẵn, theo bookmark) · Sắp xếp trang trực quan (kéo thả, xoay, xoá, nhân bản, chèn trang trắng) · Trộn xen kẽ 2 tệp (scan 2 mặt) |
 | **Chỉnh sửa trang** | **Chú thích & vẽ** (bút vẽ, bút dạ quang, tô sáng, hình chữ nhật, elip, đường thẳng, mũi tên, chèn chữ tiếng Việt có dấu, chèn ảnh/chữ ký, hoàn tác/làm lại) · Xoay trang · Trích xuất trang · Xoá trang · Đánh số trang |
-| **Chuyển đổi** | Ảnh → PDF · PDF → Ảnh (PNG/JPG, 72–300 DPI) |
+| **Chuyển đổi** | Ảnh → PDF · PDF → Ảnh (PNG/JPG, 72–300 DPI) · **PDF → Word (.docx)** · **PDF → Excel (.xlsx)** |
 | **Khác** | Xem/sửa thông tin tài liệu (tiêu đề, tác giả…) |
+
+### PDF → Word / Excel
+
+- **Bộ chuyển đổi trên máy (miễn phí, không cần Internet):** dựng lại đoạn văn, căn lề, thụt dòng, cỡ chữ, đậm/nghiêng/gạch chân, màu chữ, bảng có kẻ khung (gộp ô, màu nền ô), bảng không kẻ khung (tiêu đề hai cột của văn bản hành chính), hình ảnh/logo/con dấu. Excel nhận đúng số kiểu Việt Nam (`1.234.567,89`), phần trăm, ngày `dd/mm/yyyy`.
+- **Không lỗi font tiếng Việt:** tự nhận biết và chuyển font cũ TCVN3 (ABC, `.VnTime`, `.VnTimeH`) và VNI sang Unicode.
+- **Bản scan:** nhận dạng chữ tiếng Việt (OCR, Tesseract) ngay trên máy; bảng trong bản scan được nhận dạng riêng từng ô. OCR chạy trong bản cài đặt và khi mở qua máy chủ web (trình duyệt không cho chạy OCR khi mở trực tiếp tệp `index.html`).
+- **AI Claude (tuỳ chọn, chính xác nhất):** dùng khoá API Claude của chính bạn (tạo tại console.anthropic.com). Các trang được gửi tới Anthropic để xử lý; phí tính theo lượng dùng, ứng dụng hiển thị chi phí ước tính sau mỗi lần chuyển. Khi AI lỗi hoặc từ chối một trang, trang đó tự động dùng bộ chuyển đổi trên máy.
 
 Cú pháp khoảng trang: `1-3, 5, 8-` · `z` = trang cuối · `chẵn` / `lẻ` · `5-1` = đảo ngược.
 
@@ -66,8 +73,10 @@ index.html, css/, js/       Ứng dụng web (giao diện tiếng Việt)
   js/viewer.js              Trình đọc PDF (pdf.js)
   js/tools.js               Các công cụ xử lý (pdf-lib)
   js/annotate.js            Chú thích, vẽ, chèn ảnh
+  js/convert.js             PDF → Word/Excel: phân tích bố cục, bảng, font Việt cũ, OCR, AI Claude
+  js/office.js              Ghi tệp .docx / .xlsx
   js/app.js                 Điều hướng, giao diện sáng/tối, PWA, tích hợp bản máy tính
-vendor/                     pdf.js 3.11, pdf-lib 1.17, JSZip 3.10 (đi kèm để chạy offline)
+vendor/                     pdf.js 3.11, pdf-lib 1.17, JSZip 3.10, Tesseract.js 7 + dữ liệu tiếng Việt (đi kèm để chạy offline)
 desktop/                    Vỏ Electron + tự động cập nhật (electron-updater)
   desktop/release-workflow.yml  Quy trình GitHub Actions đóng gói .exe & phát hành
 tests/e2e.js                Kiểm thử tự động bằng trình duyệt thật (Playwright)
@@ -76,4 +85,4 @@ tests/e2e.js                Kiểm thử tự động bằng trình duyệt th�
 Chạy kiểm thử: `npm i -D playwright && npx playwright install chromium && node tests/e2e.js`
 
 ## Giấy phép
-MIT. Thư viện trong `vendor/` giữ giấy phép riêng (pdf.js – Apache-2.0, pdf-lib – MIT, JSZip – MIT).
+MIT. Thư viện trong `vendor/` giữ giấy phép riêng (pdf.js – Apache-2.0, pdf-lib – MIT, JSZip – MIT, Tesseract.js và tesseract-core – Apache-2.0, dữ liệu ngôn ngữ tessdata – Apache-2.0).

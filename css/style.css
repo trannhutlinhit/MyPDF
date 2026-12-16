@@ -124,7 +124,7 @@ button { font: inherit; color: inherit; }
   border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 13px; max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-input[type="text"], input[type="number"], input[type="search"], select, textarea {
+input[type="text"], input[type="password"], input[type="number"], input[type="search"], select, textarea {
   font: inherit; color: var(--text); background: var(--surface);
   border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; outline: none;
 }
@@ -262,6 +262,7 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Menlo, Cons
 .field > input, .field > select { width: 100%; }
 .f-label { font-weight: 600; font-size: 13px; }
 .hint { line-height: 1.5; }
+.hint a { color: var(--accent, #d93025); }
 .radio-group { display: flex; flex-direction: column; gap: 6px; }
 .radio-group.inline { flex-direction: row; flex-wrap: wrap; }
 .radio {
