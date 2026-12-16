@@ -1,5 +1,5 @@
 /* MyPDF – ứng dụng máy tính (Electron) với tự động cập nhật qua GitHub Releases. */
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
@@ -48,6 +48,7 @@ function createWindow() {
     icon: path.join(__dirname, 'app', 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     backgroundColor: '#f4f5f7',
     autoHideMenuBar: true,
+    show: false, // hiện cửa sổ khi đã phóng to toàn màn hình (tránh nháy kích thước nhỏ)
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -58,6 +59,20 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
+  // Mở app ở chế độ phóng to toàn màn hình làm việc để thấy đủ nội dung, ít phải cuộn
+  const showMax = () => {
+    if (!win || win.isDestroyed() || win.isVisible()) return;
+    win.maximize();
+    win.show();
+    // một số hệ thống không cho phóng to → đặt cửa sổ phủ kín vùng làm việc của màn hình
+    setTimeout(() => {
+      if (win && !win.isDestroyed() && !win.isMaximized() && !win.isFullScreen()) {
+        win.setBounds(screen.getDisplayMatching(win.getBounds()).workArea);
+      }
+    }, 300);
+  };
+  win.once('ready-to-show', showMax);
+  setTimeout(showMax, 4000); // phòng khi sự kiện ready-to-show không đến
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
 
   // Liên kết ngoài mở bằng trình duyệt mặc định
