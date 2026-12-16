@@ -222,13 +222,22 @@
           min: f.min, max: f.max, step: f.step,
         });
       }
+      const statusEl = f.onChange ? el('div', { class: 'field-status small', hidden: true }) : null;
       const row = el('div', { class: 'field' },
         f.type !== 'checkbox' && f.label ? el('label', { class: 'f-label', for: id }, f.label) : null,
         control,
+        statusEl,
         f.hint ? el('div', { class: 'hint muted small', html: f.hint }) : null);
       container.appendChild(row);
       rows.push({ f, row, control });
+      if (f.onChange) {
+        const status = (text) => { statusEl.textContent = text || ''; statusEl.hidden = !text; };
+        const fire = () => f.onChange(values(), { set, status });
+        control.addEventListener('input', fire);
+        control.addEventListener('change', fire);
+      }
     }
+    for (const f of fields) if (f.onMount) f.onMount({ set, values });
     function get({ f, control }) {
       if (f.type === 'radio') return (control.querySelector('input:checked') || {}).value;
       if (f.type === 'checkbox') return control.querySelector('input').checked;

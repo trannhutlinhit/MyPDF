@@ -2078,6 +2078,7 @@
       ...extra,
       {
         key: 'apiKey', type: 'password', label: 'Khóa API Claude', default: savedKey, placeholder: 'sk-ant-…', showIf: (v) => v.engine === 'ai',
+        onChange: (v, api) => keyChanged('claude', v.apiKey, v.remember, api), onMount: (api) => keySync.claude.push(api),
         hint: 'Tạo khóa tại <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. Khóa chỉ lưu trên máy bạn.',
       },
       {
@@ -2085,9 +2086,10 @@
         options: AI_MODELS.map((m) => ({ value: m.id, label: m.label })),
         hint: 'Chi phí ước tính mỗi trang: Opus ~0,05–0,15 USD · Sonnet ~0,03–0,08 USD · Haiku &lt;0,01 USD (tuỳ độ dày chữ).',
       },
-      { key: 'remember', type: 'checkbox', label: 'Ghi nhớ khóa API trên máy này', default: !!savedKey, showIf: (v) => v.engine === 'ai' },
+      { key: 'remember', type: 'checkbox', label: 'Ghi nhớ khóa API trên máy này', default: true, showIf: (v) => v.engine === 'ai', onChange: (v, api) => keyChanged('claude', v.apiKey, v.remember, api) },
       {
         key: 'gApiKey', type: 'password', label: 'Khóa API Gemini', default: savedGKey, placeholder: 'AIza…', showIf: (v) => v.engine === 'gemini',
+        onChange: (v, api) => keyChanged('gemini', v.gApiKey, v.gRemember, api), onMount: (api) => keySync.gemini.push(api),
         hint: 'Tạo khóa miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (đăng nhập tài khoản Google → Create API key). Khóa chỉ lưu trên máy bạn. Không bật thanh toán cho dự án thì Google không tính phí.',
       },
       {
@@ -2095,10 +2097,31 @@
         options: GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label })),
         hint: 'Hết lượt miễn phí của mô hình đã chọn thì ứng dụng tự chuyển sang mô hình Gemini khác, sau đó tới bộ chuyển đổi trên máy.',
       },
-      { key: 'gRemember', type: 'checkbox', label: 'Ghi nhớ khóa API trên máy này', default: !!savedGKey, showIf: (v) => v.engine === 'gemini' },
+      { key: 'gRemember', type: 'checkbox', label: 'Ghi nhớ khóa API trên máy này', default: true, showIf: (v) => v.engine === 'gemini', onChange: (v, api) => keyChanged('gemini', v.gApiKey, v.gRemember, api) },
     ];
   }
 
+  // Lưu khóa ngay khi nhập (không cần bấm chuyển đổi) và đồng bộ giữa các công cụ Word/Excel
+  const keySync = { claude: [], gemini: [] };
+  function keyChanged(kind, key, remember, api) {
+    const store = kind === 'gemini' ? GKEY_STORE : KEY_STORE;
+    const field = kind === 'gemini' ? 'gApiKey' : 'apiKey';
+    const k = String(key || '').trim();
+    const ok = kind === 'gemini' ? k.length >= 20 : /^sk-ant-\S{20,}$/.test(k);
+    try {
+      if (remember && ok) {
+        localStorage.setItem(store, k);
+        api.status('✓ Đã lưu khóa trên máy này');
+      } else if (!remember) {
+        localStorage.removeItem(store);
+        api.status(k ? 'Khóa sẽ không được lưu lại sau khi đóng ứng dụng' : '');
+      } else {
+        api.status(k ? (kind === 'gemini' ? 'Khóa Gemini chưa đúng dạng (bắt đầu bằng "AIza")' : 'Khóa chưa đúng dạng (bắt đầu bằng "sk-ant-")') : '');
+      }
+    } catch (_) { api.status('Không lưu được khóa trên máy này'); }
+    // đồng bộ sang công cụ còn lại
+    for (const other of keySync[kind]) if (other.set !== api.set && other.values()[field] !== k) other.set(field, k);
+  }
   function saveKey(opt) {
     if (opt.engine === 'gemini') {
       try {

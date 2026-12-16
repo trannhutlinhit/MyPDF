@@ -263,6 +263,7 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Menlo, Cons
 .f-label { font-weight: 600; font-size: 13px; }
 .hint { line-height: 1.5; }
 .hint a { color: var(--accent, #d93025); }
+.field-status { color: #1e8e3e; margin-top: 4px; }
 .radio-group { display: flex; flex-direction: column; gap: 6px; }
 .radio-group.inline { flex-direction: row; flex-wrap: wrap; }
 .radio {
